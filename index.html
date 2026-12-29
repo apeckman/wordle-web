@@ -1,13 +1,13 @@
 <html lang="en-us"><script src="https://pygame-web.github.io/cdn/0.9.3/pythons.js" type=module id="site" data-python="python3.12" data-LINES=42 data-COLUMNS=132 data-os="vtx,gui" async defer>#<!--
 
 print("""
-Loading Wordle & Quordle from web-app.apk
+Loading Can You Beat Alex? from web-app.apk
     Pygbag Version : 0.9.3
     Template Version : 0.9.3
     Python  : 3.12
     CDN URL : https://pygame-web.github.io/cdn/0.9.3/
     Screen  : 1280x720
-    Title   : Wordle & Quordle
+    Title   : Can You Beat Alex?
     Folder  : web-app
     Authors : pgw
     SPDX-License-Identifier: cookiecutter.spdx
@@ -212,7 +212,7 @@ function show_infobox() {
 
 </script>
 
-    <title>Wordle & Quordle</title>
+    <title>Can You Beat Alex?</title>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -223,11 +223,29 @@ function show_infobox() {
     <!-- "?v=2": a new address so Safari drops the default (snake) icon it cached before ours existed. -->
     <link rel="icon" type="image/png" href="favicon.png?v=2">
     <link rel="apple-touch-icon" href="favicon.png?v=2">
-    <meta name="apple-mobile-web-app-title" content="Wordle">
+    <meta name="apple-mobile-web-app-title" content="Beat Alex">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="theme-color" content="#151924">
     <script>
+        // .../index.html is this same game, but every saved-data key is named by the address's path, so
+        // opened that way it was a second game with no saved games, stats or sign-in, and its invite links
+        // carried index.html on to friends (Dec 2026). Go to the folder's address, taking along anything
+        // saved under the long one that the folder's address doesn't have.
+        (function () {
+            var m = /^(.*\/)index\.html$/.exec(location.pathname);
+            if (!m) return;
+            try {
+                var from = "wordle " + location.pathname + " ", to = "wordle " + m[1] + " ", keys = [];
+                for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+                keys.forEach(function (key) {
+                    if (key.indexOf(from) !== 0) return;
+                    var plain = to + key.slice(from.length);
+                    if (localStorage.getItem(plain) === null) localStorage.setItem(plain, localStorage.getItem(key));
+                });
+            } catch (e) {}
+            location.replace(m[1] + location.search + location.hash);
+        })();
         // Page-shift heal (Dec 2026). What Alex's iPhone freezes were: his home-screen app's flight recorder
         // (2026-12-03 21:27 UTC) showed the game drawing 5,280 frames while the page believed it was scrolled
         // 1,080 px down ("canvas 0,-1079,402,811 vs window 402,812,1080,812,1.00,1080"), on a page that
@@ -394,9 +412,9 @@ function show_infobox() {
         // The UAT (testing) site runs the same files as prod; label it by its address so it gets its
         // own tab title, home-screen name and orange icon. Keep in sync with gui.release_label.
         if (location.pathname.indexOf("-uat/") >= 0 || location.search.replace("?", "").split("&").indexOf("uat=1") >= 0) {
-            document.title = "Wordle UAT";
+            document.title = "Can You Beat Alex? UAT";
             document.documentElement.classList.add("wordle-uat");  // (shows the loading screen's UAT badge)
-            document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Wordle UAT";
+            document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Beat Alex UAT";
             document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (link) {
                 link.href = "favicon-uat.png?v=2";
             });
@@ -742,8 +760,16 @@ function show_infobox() {
         // The button and its text are kept from when the finger went down: the game acts on that
         // (Make a Wordle's Send link then gives the next link a new id, so its text changes before the
         // finger lifts), and the text shared is the one that was on screen (UAT, Nov 2026).
+        // A tap on one of the page's own boxes (the sign-in form, the "Copy your result" box, the other-tab
+        // cover, the older-copy bar) is never a tap on the game's button under it: these listeners go by
+        // where the finger is, so a tap on the form's Email box over the Account screen's buttons added a
+        // spare history entry that the game stepped back off (Safari's flicker) (Dec 2026).
+        window.wordleOwnBox = function (event) {
+            var t = event && event.target;
+            return !!(t && t.closest && t.closest("#wordle-auth, #wordle-share-box, #wordle-other-tab, #wordle-old-tab, #wordle-owner-link"));
+        };
         document.addEventListener("touchstart", function (event) {
-            var touch = event.touches && event.touches[0];
+            var touch = wordleOwnBox(event) ? null : event.touches && event.touches[0];
             wordleTouchStart = touch ? wordleTargetHit(window.wordleShareTargets, touch.clientX, touch.clientY) : null;
             wordleSayStart = touch ? wordleTargetHit(window.wordleSayTargets, touch.clientX, touch.clientY) : null;
         }, { capture: true, passive: true });
@@ -762,18 +788,21 @@ function show_infobox() {
         // Mouse and trackpad.
         var wordleShareDown = null;  // the Share button the mouse went down on (as for touches above)
         document.addEventListener("mousedown", function (event) {
-            wordleShareDown = wordleTargetHit(window.wordleShareTargets, event.clientX, event.clientY);
+            wordleShareDown = wordleOwnBox(event) ? null
+                : wordleTargetHit(window.wordleShareTargets, event.clientX, event.clientY);
         }, true);
         document.addEventListener("click", function (event) {
             var down = wordleShareDown;
             wordleShareDown = null;
+            if (wordleOwnBox(event)) return;
             if (Date.now() - wordleTouchHandled < 1000) return;  // the same tap, already shared
             if (down && wordleOnTarget(down, event.clientX, event.clientY)) { wordleShareText(down[4], true); return; }
             var text = wordleShareAt(event.clientX, event.clientY);
             if (text !== null) wordleShareText(text, true);
         }, true);
         document.addEventListener("mousedown", function (event) {
-            wordleSayDown = wordleTargetHit(window.wordleSayTargets, event.clientX, event.clientY);
+            wordleSayDown = wordleOwnBox(event) ? null
+                : wordleTargetHit(window.wordleSayTargets, event.clientX, event.clientY);
         }, true);
         document.addEventListener("click", function (event) {
             var t = wordleSayDown;
@@ -781,6 +810,67 @@ function show_infobox() {
             if (Date.now() - wordleSayHandled < 1000) return;  // the same tap, already said
             if (t && wordleOnTarget(t, event.clientX, event.clientY)) wordleSay(t[4]);
         }, true);
+
+        // The Account screen's Owner page button (gui.py publish_owner_link) is a real link, laid unseen over
+        // the drawn one, so a computer's right-click offers "Open in New Tab" and a Cmd-click works (Alex,
+        // Dec 2026). A plain click opens it in place of the game, except in the home-screen app: there it goes
+        // to Safari, which only an address starting with x-safari- does (a plain new tab opens inside the
+        // app). Apple doesn't document that, so if the app is still in front 3 s later, it opens here after all.
+        (function () {
+            var link = null, spot = null, page = "";
+            function place() {
+                var canvas = document.getElementById("canvas");
+                if (!link || !spot || !canvas) return;
+                var box = canvas.getBoundingClientRect(), x = box.width / canvas.width, y = box.height / canvas.height;
+                link.style.left = (box.left + spot[0] * x) + "px";
+                link.style.top = (box.top + spot[1] * y) + "px";
+                link.style.width = (spot[2] * x) + "px";
+                link.style.height = (spot[3] * y) + "px";
+            }
+            function toSafari() {
+                var left = false, leave = window.onbeforeunload;
+                function gone() { left = true; }
+                window.onbeforeunload = null;
+                link.href = "x-safari-" + new URL(page, location.href).href;
+                window.addEventListener("blur", gone);
+                window.addEventListener("pagehide", gone);
+                document.addEventListener("visibilitychange", gone);
+                setTimeout(function () { if (link) link.href = page; }, 0);  // (once this tap has used it)
+                setTimeout(function () {
+                    window.removeEventListener("blur", gone);
+                    window.removeEventListener("pagehide", gone);
+                    document.removeEventListener("visibilitychange", gone);
+                    if (left || document.visibilityState !== "visible") window.onbeforeunload = leave;
+                    else location.assign(page);
+                }, 3000);
+            }
+            window.wordleOwnerLink = function (json) {  // [x, y, width, height, address] in canvas pixels, or ""
+                spot = json ? JSON.parse(json) : null;
+                if (!spot) { if (link) link.remove(); link = null; return; }
+                page = spot[4];
+                if (!link) {
+                    link = document.createElement("a");
+                    link.id = "wordle-owner-link";
+                    link.tabIndex = -1;  // (keys stay with the game)
+                    link.setAttribute("aria-label", "Owner page");
+                    link.style.cssText = "position:fixed;z-index:20;touch-action:auto;outline:none;border-radius:10px";
+                    link.addEventListener("pointerenter", function (event) {  // (the game no longer sees the mouse)
+                        if (event.pointerType === "mouse") link.style.background = "rgba(255,255,255,0.08)";
+                    });
+                    link.addEventListener("pointerleave", function () { link.style.background = ""; });
+                    link.addEventListener("click", function (event) {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;  // (a new tab)
+                        if (navigator.standalone === true || /[?&]standalone=1(&|$)/.test(location.search)) toSafari();
+                        else window.onbeforeunload = null;  // (pygbag's: a computer would ask "Leave site?")
+                    });
+                    document.body.appendChild(link);
+                }
+                link.href = page;
+                place();
+            };
+            window.addEventListener("resize", function () { setTimeout(place, 0); });
+            setInterval(place, 500);  // (a canvas moved without a resize)
+        })();
 
         // One tab at a time: every tab keeps its own copy of the saved games and writes it back, so two
         // tabs of the game would overwrite each other (a sign-out in one undone by the other). The newest
@@ -802,7 +892,7 @@ function show_infobox() {
                 panel.style.cssText = "background:#212636;color:#eceff4;border-radius:16px;padding:22px;" +
                     "width:min(84vw,380px);text-align:center";
                 var title = document.createElement("div");
-                title.textContent = "Wordle is open in another tab";
+                title.textContent = "\u201cCan You Beat Alex?\u201d is open in another tab";
                 title.style.cssText = "font-weight:bold;font-size:18px;margin-bottom:8px";
                 var text = document.createElement("div");
                 text.textContent = "So your games stay in step, the game runs in one tab at a time.";
@@ -843,7 +933,7 @@ function show_infobox() {
                     "display:flex;gap:10px;align-items:center;touch-action:auto";
                 var text = document.createElement("div");
                 text.style.cssText = "flex:1";
-                text.textContent = "An older copy of Wordle is open in another tab or window. Close it, or it may " +
+                text.textContent = "An older copy of the game is open in another tab or window. Close it, or it may " +
                     "undo what you do here (like signing out).";
                 var close = document.createElement("button");
                 close.textContent = "OK";
@@ -945,12 +1035,14 @@ function show_infobox() {
                 addSpare();  // (the game acts as the finger goes down, so anywhere it lifts)
             }
             document.addEventListener("touchstart", function (event) {
-                var touch = event.touches && event.touches[0];
+                var touch = wordleOwnBox(event) ? null : event.touches && event.touches[0];
                 navStart = touch ? onNav(touch.clientX, touch.clientY) : null;
             }, { capture: true, passive: true });
             document.addEventListener("touchend", function () { lifted(navStart); navStart = null; },
                                       { capture: true, passive: true });
-            document.addEventListener("mousedown", function (event) { navDown = onNav(event.clientX, event.clientY); }, true);
+            document.addEventListener("mousedown", function (event) {
+                navDown = wordleOwnBox(event) ? null : onNav(event.clientX, event.clientY);
+            }, true);
             document.addEventListener("mouseup", function () { lifted(navDown); navDown = null; }, true);
             document.addEventListener("keydown", function (event) {
                 var tag = event.target && event.target.tagName;
@@ -1426,7 +1518,32 @@ function show_infobox() {
         // reload_for_release: on the menu, nothing open or on its way). It can't loop: it only reloads
         // for a version newer than the one it loaded (after the reload that's the one it loads), and
         // only once per version (remembered in localStorage; no localStorage, no reload).
-        window.wordleRelease = { loaded: "", latest: "", at: 0 };
+        //
+        // With the offline worker (sw.js) a reload opens the release the worker has saved, and until Dec
+        // 2026 nothing asked it to save the new one first: the reload ran the old release again (the
+        // download only began with it, and a launch waits 2.5 s), and "once per version" then stopped any
+        // second try. So the page asks the worker which release it is running (the first version.json
+        // names the newest one, which a page opened while that downloads isn't running yet), has it
+        // download the new one (wordleAskWorker), and reloads only once the worker says it's saved.
+        window.wordleRelease = { loaded: "", latest: "", saved: "", fetching: false, asked: 0, at: 0 };
+
+        // Ask the worker which release this page runs and which it has saved; `download`: save the
+        // newest one first. Answers null with no worker, or one from before it answered (2 s).
+        function wordleAskWorker(download) {
+            var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+            if (!worker || !window.MessageChannel) return Promise.resolve(null);
+            return new Promise(function (done) {
+                var channel = new MessageChannel();
+                var timer = setTimeout(function () { done(null); }, download ? 90000 : 2000);
+                channel.port1.onmessage = function (event) { clearTimeout(timer); done(event.data || null); };
+                try {
+                    worker.postMessage({ release: true, download: !!download }, [channel.port2]);
+                } catch (e) {
+                    clearTimeout(timer);
+                    done(null);
+                }
+            });
+        }
 
         function wordleReleaseCheck() {
             var r = window.wordleRelease, now = Date.now();
@@ -1437,8 +1554,18 @@ function show_infobox() {
             }).then(function (release) {
                 var version = release && typeof release.version === "string" ? release.version : "";
                 if (!version) return;
-                if (!r.loaded) r.loaded = version;  // (the release this page is running)
-                else r.latest = version;
+                if (r.loaded) {
+                    r.latest = version;
+                    return;
+                }
+                return wordleAskWorker(false).then(function (answer) {
+                    if (r.loaded) return;
+                    // The release this page is running: what the worker served it from, else (no worker,
+                    // or it no longer knows) what the worker has saved, else the site's own files.
+                    r.loaded = (answer && (answer.running || answer.saved)) || version;
+                    r.saved = (answer && answer.saved) || "";
+                    if (r.loaded !== version) r.latest = version;
+                });
             }).catch(function () {});
         }
 
@@ -1448,9 +1575,24 @@ function show_infobox() {
         }
 
         function wordleReloadFor(version) {
-            var key = "wordle " + location.pathname + " reloaded for";
+            var key = "wordle " + location.pathname + " reloaded for", r = window.wordleRelease;
             try {
                 if (!version || localStorage.getItem(key) === version) return false;
+                if (navigator.serviceWorker && navigator.serviceWorker.controller && r.saved !== version) {
+                    // The worker hasn't saved it yet: a reload now would open the old release again. Have
+                    // it download and wait (the game asks again each quiet second; one download at a
+                    // time, and after one that didn't finish, a half-published release say, a minute's rest).
+                    if (!r.fetching && Date.now() - r.asked >= 60000) {
+                        r.fetching = true;
+                        wordleAskWorker(true).then(function (answer) {
+                            r.fetching = false;
+                            r.asked = Date.now();
+                            // (a worker from before it answered: reload as before, rather than never)
+                            r.saved = answer ? answer.saved || "" : version;
+                        });
+                    }
+                    return false;
+                }
                 localStorage.setItem(key, version);
             } catch (e) {
                 return false;
@@ -1855,11 +1997,12 @@ height="720px"
         <!-- (icon and title just above the middle, where #infobox shows the loading line) -->
         <div style="position:absolute;left:0;right:0;bottom:calc(50% + 44px);display:flex;flex-direction:column;align-items:center;gap:16px;color:#eceff4;font:bold 28px -apple-system,Helvetica,sans-serif">
             <img src="favicon.png?v=2" width="128" height="128" alt="" style="border-radius:28px">
-            <div>Wordle &amp; Quordle</div>
+            <div>Can You Beat Alex?</div>
         </div>
         <!-- The orange "UAT" badge, where the menu draws it (gui.draw_release_badge: 16 points from the top
-             right, inside the safe area), shown only on the UAT site by the script in <head> (Alex, Nov 2026). -->
-        <div id="wordle-splash-uat" style="display:none;position:absolute;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));height:20px;line-height:20px;padding:0 6px;border-radius:6px;background:rgb(230,120,40);color:#eceff4;font:bold 12px -apple-system,Helvetica,sans-serif">UAT</div>
+             right, inside the safe area), shown only on the UAT site by the script in <head> (Alex, Nov 2026).
+             Its line height is inside font:, which would undo one set on its own: the text sat too high. -->
+        <div id="wordle-splash-uat" style="display:none;position:absolute;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));height:20px;padding:0 6px;border-radius:6px;background:rgb(230,120,40);color:#eceff4;font:bold 12px/20px -apple-system,Helvetica,sans-serif">UAT</div>
     </div>
     <style>.wordle-uat #wordle-splash-uat { display: block !important; }</style>
 

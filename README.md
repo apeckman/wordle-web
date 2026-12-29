@@ -1,4 +1,4 @@
-# Wordle & Quordle
+# Can You Beat Alex?
 
 Play: https://apeckman.github.io/wordle-web/
 
